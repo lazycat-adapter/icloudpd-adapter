@@ -1,0 +1,266 @@
+version: 2
+source:
+    kind: git
+    version: 1.36.2
+    ref: refs/tags/v1.36.2
+    revision: 7c6eb78437be996e15adb8716e23d187387dc518
+    tag: v1.36.2
+fingerprint: sha256:5c36f608393beda68e487c2c00090c0d9ef81476b53a059632e83cf01bf2a5b2
+status: packaged
+images:
+    - id: web
+      source_ref: ghcr.io/lazycat-adapter/icloudpd-adapter:1.36.3-5c36f608393b@sha256:a869556a4b64d467214122a5a38caaf6b0a2b165ba8eba0c9b0c80aa5495847e
+      source_digest: sha256:a869556a4b64d467214122a5a38caaf6b0a2b165ba8eba0c9b0c80aa5495847e
+      runtime_ref: registry.lazycat.cloud/peter/lazycat-adapter/icloudpd-adapter:34762b3d500e01ac
+application:
+    package: peter.lazycat.app.icloudpd
+    version: 1.36.3
+    lpk_sha256: 333b69f828372342ad21fc3b73a5c2b75bb7a5ec3894fd3f50b8ccf73ee49429
+    changelog: |-
+        Upstream 1.36.3
+        ## 1.36.2 (2026-12-12)
+
+        - fix: signing in now sends the `X-Apple-Frame-Id` header; without it, Apple has answered the first sign-in step with "503 Service Temporarily Unavailable" since December 2026 ("Apple iCloud is temporary refusing to serve icloudpd") [#1557](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1557)
+        - fix: downloads are read in 16 KiB chunks instead of 1 KiB, so a large video no longer goes through the write loop once per kilobyte; the downloaded files are unchanged, and a connection that drops still resumes from the partial file
+        - chore: the `arm32v7` Linux builds set up QEMU when the ARM64 runner cannot run 32-bit ARM code, instead of failing at random with `exec format error`
+
+        ## Minimal Effort Compatibility
+        Checks if `icloudpd` can be installed using minimal effort and ran bare minimum functionality of displaying a version information. Minimal effort may require installing default version of package manager using OS tools
+
+        Version: version:1.36.2, commit sha:7c6eb78, commit timestamp:Sat Dec 12 13:51:45 2026 UTC
+
+
+        Compatibility rate: 72.8% (126 passed out of 173)
+
+        Legend:
+        - N/A - not applicable/available
+        - pass - test pass
+        - fail - test fail
+        - pass (src) - Test pass using src (for pip)
+
+        ### bin
+        Compatibility rate: 70.3% (26 passed out of 37)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        alpine_3_20|pass|pass|fail
+        alpine_3_21|pass|pass|fail
+        alpine_3_22|pass|pass|fail
+        alpine_3_23|pass|pass|fail
+        alpine_3_24|pass|pass|fail
+        debian_11_bullseye|pass|pass|fail
+        debian_12_bookworm|pass|pass|fail
+        debian_13_trixie|pass|pass|fail
+        macos-15|pass|pass|N/A
+        ubuntu_22_jammy|pass|pass|fail
+        ubuntu_24_noble|pass|pass|fail
+        ubuntu_26_resolute|pass|pass|fail
+        windows-2022|pass|N/A|N/A
+        windows-2025|pass|N/A|N/A
+        ### bin-musl
+        Compatibility rate: 66.7% (10 passed out of 15)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        alpine_3_20|pass|pass|fail
+        alpine_3_21|pass|pass|fail
+        alpine_3_22|pass|pass|fail
+        alpine_3_23|pass|pass|fail
+        alpine_3_24|pass|pass|fail
+        ### docker
+        Compatibility rate: 100.0% (3 passed out of 3)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        linux|pass|pass|pass
+        ### npm
+        Compatibility rate: 61.5% (24 passed out of 39)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        alpine_3_13|N/A|N/A|fail
+        alpine_3_14|N/A|N/A|fail
+        alpine_3_15|N/A|N/A|fail
+        alpine_3_16|N/A|N/A|fail
+        alpine_3_17|N/A|N/A|fail
+        alpine_3_18|N/A|N/A|fail
+        alpine_3_19|N/A|N/A|fail
+        alpine_3_20|pass|pass|fail
+        alpine_3_21|pass|pass|fail
+        alpine_3_22|pass|pass|fail
+        alpine_3_23|pass|pass|N/A
+        alpine_3_24|pass|pass|N/A
+        debian_12_bookworm|pass|pass|fail
+        debian_13_trixie|pass|pass|fail
+        macos-15|pass|pass|N/A
+        ubuntu_22_jammy|pass|pass|fail
+        ubuntu_24_noble|pass|pass|fail
+        ubuntu_26_resolute|pass|pass|fail
+        windows-2022|pass|N/A|N/A
+        windows-2025|pass|N/A|N/A
+        ### npx
+        Compatibility rate: 74.4% (29 passed out of 39)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        alpine_3_13|N/A|N/A|fail
+        alpine_3_14|N/A|N/A|fail
+        alpine_3_15|N/A|N/A|fail
+        alpine_3_16|N/A|N/A|fail
+        alpine_3_17|N/A|N/A|fail
+        alpine_3_18|N/A|N/A|fail
+        alpine_3_19|N/A|N/A|fail
+        alpine_3_20|pass|pass|fail
+        alpine_3_21|pass|pass|fail
+        alpine_3_22|pass|pass|fail
+        alpine_3_23|pass|pass|N/A
+        alpine_3_24|pass|pass|N/A
+        debian_12_bookworm|pass|pass|pass
+        debian_13_trixie|pass|pass|pass
+        macos-15|pass|pass|N/A
+        ubuntu_22_jammy|pass|pass|pass
+        ubuntu_24_noble|pass|pass|pass
+        ubuntu_26_resolute|pass|pass|pass
+        windows-2022|pass|N/A|N/A
+        windows-2025|pass|N/A|N/A
+        ### pip
+        Compatibility rate: 85.0% (34 passed out of 40)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        alpine_3_20|pass|pass|pass
+        alpine_3_21|pass|pass|pass
+        alpine_3_22|pass|pass|pass
+        alpine_3_23|pass|pass|pass
+        alpine_3_24|pass|pass|pass
+        debian_12_bookworm|pass|pass|fail
+        debian_13_trixie|pass|pass|fail
+        macos-15|pass|pass|N/A
+        python3_15|pass|pass|fail
+        python3_15_alpine3_24|pass|pass|pass
+        ubuntu_22_jammy|pass|pass|fail
+        ubuntu_24_noble|pass|pass|fail
+        ubuntu_26_resolute|pass|pass|fail
+        windows-2022|pass|N/A|N/A
+        windows-2025|pass|N/A|N/A
+        ## Timezone and Locale Compatibility
+        Checks if `icloudpd` can be installed using minimal effort and ran bare minimum functionality of displaying version and commit timestamp in local timezone and RU locale. Minimal effort may require installing default version of package manager, timezone data, and locales using OS tools
+
+        Version: version:1.36.2, commit sha:7c6eb78, commit timestamp:Sat Dec 12 13:51:45 2026 UTC
+
+
+        Compatibility rate: 70.3% (116 passed out of 165)
+
+        Legend:
+        - N/A - not applicable/available
+        - pass - test pass
+        - fail - test fail
+        - pass (invalid) - Incorrect values were generated
+
+        ### bin
+        Compatibility rate: 62.9% (22 passed out of 35)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        alpine_3_20|pass (invalid)|pass (invalid)|fail
+        alpine_3_21|pass (invalid)|pass (invalid)|fail
+        alpine_3_22|pass (invalid)|pass (invalid)|fail
+        alpine_3_23|pass (invalid)|pass (invalid)|fail
+        alpine_3_24|pass (invalid)|pass (invalid)|fail
+        debian_11_bullseye|fail|fail|fail
+        debian_12_bookworm|pass|pass|fail
+        debian_13_trixie|pass|pass|fail
+        macos-15|pass|pass|N/A
+        ubuntu_22_jammy|pass|pass|fail
+        ubuntu_24_noble|pass|pass|fail
+        ubuntu_26_resolute|pass|pass|fail
+        ### bin-musl
+        Compatibility rate: 66.7% (10 passed out of 15)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        alpine_3_20|pass|pass|fail
+        alpine_3_21|pass|pass|fail
+        alpine_3_22|pass|pass|fail
+        alpine_3_23|pass|pass|fail
+        alpine_3_24|pass|pass|fail
+        ### docker
+        Compatibility rate: 100.0% (3 passed out of 3)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        linux|pass|pass|pass
+        ### npm
+        Compatibility rate: 59.5% (22 passed out of 37)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        alpine_3_13|N/A|N/A|fail
+        alpine_3_14|N/A|N/A|fail
+        alpine_3_15|N/A|N/A|fail
+        alpine_3_16|N/A|N/A|fail
+        alpine_3_17|N/A|N/A|fail
+        alpine_3_18|N/A|N/A|fail
+        alpine_3_19|N/A|N/A|fail
+        alpine_3_20|pass (invalid)|pass (invalid)|fail
+        alpine_3_21|pass (invalid)|pass (invalid)|fail
+        alpine_3_22|pass (invalid)|pass (invalid)|fail
+        alpine_3_23|pass (invalid)|pass (invalid)|N/A
+        alpine_3_24|pass (invalid)|pass (invalid)|N/A
+        debian_12_bookworm|pass|pass|fail
+        debian_13_trixie|pass|pass|fail
+        macos-15|pass|pass|N/A
+        ubuntu_22_jammy|pass|pass|fail
+        ubuntu_24_noble|pass|pass|fail
+        ubuntu_26_resolute|pass|pass|fail
+        ### npx
+        Compatibility rate: 73.0% (27 passed out of 37)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        alpine_3_13|N/A|N/A|fail
+        alpine_3_14|N/A|N/A|fail
+        alpine_3_15|N/A|N/A|fail
+        alpine_3_16|N/A|N/A|fail
+        alpine_3_17|N/A|N/A|fail
+        alpine_3_18|N/A|N/A|fail
+        alpine_3_19|N/A|N/A|fail
+        alpine_3_20|pass (invalid)|pass (invalid)|fail
+        alpine_3_21|pass (invalid)|pass (invalid)|fail
+        alpine_3_22|pass (invalid)|pass (invalid)|fail
+        alpine_3_23|pass (invalid)|pass (invalid)|N/A
+        alpine_3_24|pass (invalid)|pass (invalid)|N/A
+        debian_12_bookworm|pass|pass|pass
+        debian_13_trixie|pass|pass|pass
+        macos-15|pass|pass|N/A
+        ubuntu_22_jammy|pass|pass|pass
+        ubuntu_24_noble|pass|pass|pass
+        ubuntu_26_resolute|pass|pass|pass
+        ### pip
+        Compatibility rate: 84.2% (32 passed out of 38)
+
+        OSes and distros|amd64|arm64|arm32v7
+        -|-|-|-
+        alpine_3_20|pass|pass|pass
+        alpine_3_21|pass|pass|pass
+        alpine_3_22|pass|pass|pass
+        alpine_3_23|pass|pass|pass
+        alpine_3_24|pass|pass|pass
+        debian_12_bookworm|pass|pass|fail
+        debian_13_trixie|pass|pass|fail
+        macos-15|pass|pass|N/A
+        python3_15|pass|pass|fail
+        python3_15_alpine3_24|pass|pass|pass
+        ubuntu_22_jammy|pass|pass|fail
+        ubuntu_24_noble|pass|pass|fail
+        ubuntu_26_resolute|pass|pass|fail
+
+        ## What's Changed
+        * fix: read downloads in 16 KiB chunks instead of 1 KiB by @Doooo4love in https://github.com/icloud-photos-downloader/icloud_photos_downloader/pull/1550
+        * fix: send X-Apple-Frame-Id when signing in by @jterpstra1 in https://github.com/icloud-photos-downloader/icloud_photos_downloader/pull/1559
+        * ci: fall back to QEMU for arm32v7 builds on runners without 32-bit ARM by @jterpstra1 in https://github.com/icloud-photos-downloader/icloud_photos_downloader/pull/1560
+        * 1.36.2 by @jterpstra1 in https://github.com/icloud-photos-downloader/icloud_photos_downloader/pull/1561
+
+
+        **Full Changelog**: https://github.com/icloud-photos-downloader/icloud_photos_downloader/compare/v1.36.1...v1.36.2
+packaged_at: 2026-12-23T06:32:32.905259145Z
