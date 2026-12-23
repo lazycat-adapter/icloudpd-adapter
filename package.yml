@@ -1,0 +1,18 @@
+package: peter.lazycat.app.icloudpd
+version: 1.36.2
+name: iCloud 照片同步
+description: 基于 icloudpd 的 iCloud 照片与视频自动同步工具，支持中文界面、云上贵州与 2FA 网页验证。
+author: icloud-photos-downloader
+homepage: https://github.com/icloud-photos-downloader/icloud_photos_downloader
+license: MIT
+min_os_version: 1.5.0
+permissions:
+  required:
+    - net.internet
+locales:
+  zh-CN:
+    name: iCloud 照片同步
+    description: 基于 icloudpd 的 iCloud 照片与视频自动同步工具，支持中文界面、云上贵州与 2FA 网页验证。
+  en-US:
+    name: iCloud Photos Sync
+    description: Automatic iCloud photo and video downloader powered by icloudpd with Chinese Web UI and 2FA support.

@@ -1,0 +1,55 @@
+name: Update application for LazyCat
+run-name: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && vars.LAZYCAT_AUTO_PUBLISH == 'false') || (github.event_name == 'workflow_dispatch' && inputs.dry-run)) && 'LazyCat [check only]' || 'LazyCat [build and submit]' }}
+on:
+  push:
+    paths:
+      - .github/workflows/update.yml
+      - lazycat-action.yml
+      - lzc-build.yml
+      - lzc-manifest.yml
+      - lzc-deploy-params.yml
+      - package.yml
+      - icon.png
+      - content/**
+      - image/**
+      - screenshots/**
+      - scripts/**
+      - tests/**
+  schedule:
+    # 03:37 UTC = 11:37 Asia/Shanghai. Scheduling may be delayed.
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Check only; uncheck to copy images, build the LPK and submit review.
+        type: boolean
+        default: true
+      retry-rejected:
+        description: Explicitly retry a repaired rejected source with a new app patch.
+        type: boolean
+        default: false
+      force-rebuild:
+        description: Manually rebuild the selected source after adapter packaging changes.
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  packages: write
+  pull-requests: write
+concurrency:
+  group: lazycat-adapter-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  update:
+    # Add application-specific prerequisite tests or build.prepare verification.
+    uses: lazycat-adapter/lazycat-action/.github/workflows/lazycat.yml@v1
+    with:
+      config: lazycat-action.yml
+      operation: auto
+      toolchains: docker
+      login-ghcr: true
+      runner: ubuntu-24.04
+      dry-run: ${{ github.event_name == 'push' || (github.event_name == 'schedule' && vars.LAZYCAT_AUTO_PUBLISH == 'false') || (github.event_name == 'workflow_dispatch' && inputs.dry-run) }}
+      retry-rejected: ${{ github.event_name == 'workflow_dispatch' && inputs.retry-rejected || false }}
+      force-rebuild: ${{ github.event_name == 'workflow_dispatch' && inputs.force-rebuild || false }}
+    secrets: inherit

@@ -1,0 +1,28 @@
+usage: |
+  首次使用前，请在 iPhone / iPad 打开「设置 → Apple ID → iCloud → 通过网页访问 iCloud 数据」。
+  中国大陆账号请选择「云上贵州（cn）」，海外账号请选择「国际服务器（com）」。
+  照片默认保存到懒猫微服网盘 /mnt/home/Pictures/iCloud（可在页面内可视化选择任意网盘目录）。
+  登录态 Cookie 与配置文件保存在 /lzcapp/var/data（不保存明文 Apple ID 密码）。
+application:
+  subdomain: icloudpd
+  background_task: true
+  multi_instance: true
+  health_check:
+    test_url: http://web:8086/health
+    start_period: 60s
+  upstreams:
+    - location: /
+      backend: http://web:8086
+      disable_trim_location: true
+      use_backend_host: false
+services:
+  web:
+    image: registry.lazycat.cloud/placeholder/icloudpd:latest
+    binds:
+      - /lzcapp/var/data:/data
+      - /lzcapp/run/mnt/home:/mnt/home
+    environment:
+      - TZ=Asia/Shanghai
+      - DATA_DIR=/data
+      - HOME_MOUNT=/mnt/home
+      - LISTEN_ADDR=0.0.0.0:8086

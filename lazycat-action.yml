@@ -1,0 +1,67 @@
+build:
+    prepare:
+        context: image
+        command: |-
+            set -eu
+            if [ -d image ]; then rm -rf "$LAZYCAT_SOURCE_DIR/.cloner-image" && mkdir -p "$LAZYCAT_SOURCE_DIR/.cloner-image" && cp -R image/. "$LAZYCAT_SOURCE_DIR/.cloner-image/"; fi
+            docker buildx build --platform "$LAZYCAT_TARGET_PLATFORM" --provenance=false --sbom=false --build-arg "SOURCE_VERSION=${LAZYCAT_SOURCE_VERSION}" --label "org.opencontainers.image.revision=${LAZYCAT_SOURCE_REVISION}" --label "org.opencontainers.image.source=https://github.com/lazycat-adapter/icloudpd-adapter" --tag "$LAZYCAT_OUTPUT_IMAGE" --push -f "$LAZYCAT_SOURCE_DIR/.cloner-image/Dockerfile" "$LAZYCAT_SOURCE_DIR"
+        mode: command
+        output_image: ghcr.io/lazycat-adapter/icloudpd-adapter:{version}-{fingerprint}
+    run_buildscript: false
+    toolchains:
+        - kind: docker
+changelog:
+    git_url: https://github.com/icloud-photos-downloader/icloud_photos_downloader
+    mode: github-release
+images:
+    - delivery:
+        mode: lazycat
+      id: web
+      service: web
+      target: service
+project:
+    build_config: lzc-build.yml
+    output: dist/application.lpk
+    package_file: package.yml
+    root: .
+    target_arch: amd64
+source:
+    kind: git
+    select:
+        channel: stable
+        exclude_regex: (?i)(alpha|beta|rc|dev|preview|canary|nightly)
+        strategy: semver-tag
+        tag_regex: ^v?[0-9]+[.][0-9]+[.][0-9]+$
+    url: https://github.com/icloud-photos-downloader/icloud_photos_downloader
+state:
+    file: .lazycat-action.lock.yml
+stores:
+    official:
+        application:
+            brief: 自动同步 iCloud 照片与视频至懒猫微服网盘。
+            description: 基于开源项目 icloud_photos_downloader (icloudpd) 构建的懒猫微服应用。内置轻量中文 Web 管理控制台，无需命令行即可配置 Apple ID、服务器区域（云上贵州 cn / 国际 com）、定时同步间隔、照片/实况尺寸、相册过滤与 ADP 端到端加密访问。首次登录或 Cookie 过期时可直接在网页端输入密码与 6 位 2FA 验证码（不落盘保存明文密码），照片与视频直存懒猫微服网盘目录，登录态 Cookie 持久化在 /lzcapp/var/data。
+            keywords: iCloud,照片同步,icloudpd,相册备份,云上贵州,2FA
+            language: zh
+            name: iCloud 照片同步
+            screenshot_pc_files:
+                - screenshots/pc-1.png
+                - screenshots/pc-2.png
+            source: https://github.com/icloud-photos-downloader/icloud_photos_downloader
+            source_author: icloud-photos-downloader
+            support_mobile: false
+            support_pc: true
+        changelog_locales:
+            - en
+        continue_if_newer_version: true
+        create_if_missing: true
+        enabled: true
+        retry:
+            enabled: true
+            initial_delay: 2s
+            max_attempts: 5
+            max_delay: 30s
+        skip_if_version_exists: true
+update:
+    allow_downgrade: false
+    strategy: publish
+version: 2

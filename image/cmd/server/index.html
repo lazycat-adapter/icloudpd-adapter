@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iCloud 照片同步 · iCloudPD</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --danger-bg: #fee2e2;
+      --danger-text: #991b1b;
+      --info-bg: #dbeafe;
+      --info-text: #1e40af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, #3b82f6, #06b6d4);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 20px; font-weight: 700;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+    .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 13px; color: var(--muted); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 999px;
+      font-size: 13px; font-weight: 600;
+    }
+    .badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .badge.stopped { background: #e2e8f0; color: #475569; }
+    .badge.syncing, .badge.starting { background: var(--info-bg); color: var(--info-text); }
+    .badge.waiting, .badge.idle { background: var(--success-bg); color: var(--success-text); }
+    .badge.need_password, .badge.need_mfa { background: var(--warn-bg); color: var(--warn-text); }
+    .badge.error { background: var(--danger-bg); color: var(--danger-text); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .status-card {
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .status-meta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .status-detail { font-size: 13px; color: var(--muted); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    button:hover { background: var(--surface-subtle); border-color: #cbd5e1; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.primary:hover { background: var(--primary-hover); }
+    button.danger { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+    button.danger:hover { background: #fee2e2; }
+
+    .progress-wrap { width: 100%; margin-top: 10px; }
+    .progress-bar {
+      width: 100%; height: 8px; border-radius: 999px;
+      background: #e2e8f0; overflow: hidden;
+    }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #06b6d4); transition: width 0.3s; }
+
+    .auth-card {
+      margin-bottom: 18px;
+      border-color: #f59e0b;
+      background: #fffbeb;
+      display: none;
+    }
+    .auth-card.show { display: block; }
+    .auth-card h2 { font-size: 15px; color: #92400e; margin-bottom: 6px; }
+    .auth-card p { font-size: 13px; color: #78350f; margin-bottom: 10px; }
+    .auth-row { display: flex; gap: 10px; flex-wrap: wrap; max-width: 480px; }
+    .auth-row input { flex: 1; min-width: 200px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 13px; font-weight: 500; color: #334155; }
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"], select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    .input-row { display: flex; gap: 8px; }
+    .input-row input { flex: 1; }
+    .hint { font-size: 12px; color: var(--muted); }
+    .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 10px 0 14px; }
+    .check-item { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #334155; cursor: pointer; }
+    details {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: var(--surface-subtle);
+      margin-bottom: 14px;
+    }
+    summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #334155; }
+    details .inner { margin-top: 12px; }
+    .form-footer { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 12px; padding-bottom: 8px; align-items: center; }
+    .tab-btn { border: none; background: transparent; padding: 6px 10px; border-radius: 6px; color: var(--muted); font-weight: 500; }
+    .tab-btn.active { background: var(--info-bg); color: var(--info-text); }
+    .tab-spacer { flex: 1; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    pre.logs {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 10px;
+      font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      height: 440px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .activity-list { height: 440px; overflow: auto; font-size: 13px; }
+    .activity-item {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+    .guide-box { font-size: 13px; color: #334155; line-height: 1.7; }
+    .guide-box h3 { font-size: 14px; margin: 12px 0 4px; color: var(--text); }
+    .guide-box h3:first-child { margin-top: 0; }
+    .guide-box code {
+      background: #e2e8f0; padding: 1px 5px; border-radius: 4px;
+      font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12px;
+    }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      background: #0f172a; color: #fff;
+      padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.2);
+      opacity: 0; transform: translateY(10px);
+      transition: all 0.2s; pointer-events: none; z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { background: #991b1b; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 150;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: #fff; border-radius: 14px; max-width: 520px; width: 100%;
+      padding: 18px 20px; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+    }
+    .modal h3 { font-size: 15px; margin-bottom: 10px; }
+    .dir-path {
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12px; background: var(--surface-subtle);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 10px; margin-bottom: 10px; word-break: break-all;
+    }
+    .dir-list {
+      border: 1px solid var(--border); border-radius: 8px;
+      max-height: 260px; overflow: auto; margin-bottom: 12px;
+    }
+    .dir-item {
+      padding: 8px 12px; cursor: pointer; font-size: 13px;
+      border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px;
+    }
+    .dir-item:last-child { border-bottom: none; }
+    .dir-item:hover { background: var(--info-bg); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-icon">☁</div>
+        <div>
+          <h1>iCloud 照片同步</h1>
+          <p>基于 icloud_photos_downloader · 支持云上贵州、懒猫网盘直存与网页 2FA 验证</p>
+        </div>
+      </div>
+      <div class="status-detail" id="version-info">icloudpd 检测中...</div>
+    </div>
+
+    <div class="card status-card">
+      <div style="flex: 1; min-width: 260px;">
+        <div class="status-meta">
+          <span class="badge stopped" id="state-badge">未启动</span>
+          <span class="status-detail" id="state-detail">请配置 Apple ID 后启动同步</span>
+        </div>
+        <div class="progress-wrap" id="progress-wrap" style="display:none;">
+          <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+          <div class="status-detail" id="progress-text" style="margin-top:4px;"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="btn-start" type="button">启动同步</button>
+        <button id="btn-resume" type="button" style="display:none;">立即同步</button>
+        <button id="btn-stop" type="button" disabled>停止</button>
+        <button class="danger" id="btn-clear-cookies" type="button">清除登录态</button>
+      </div>
+    </div>
+
+    <div class="card auth-card" id="auth-card">
+      <h2 id="auth-title">需要身份验证</h2>
+      <p id="auth-desc"></p>
+      <div class="auth-row">
+        <input id="auth-input" type="password" placeholder="请输入...">
+        <button class="primary" id="auth-submit" type="button">提交验证</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>同步配置</h2>
+        <form id="cfg-form">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="username">Apple ID（iCloud 邮箱）</label>
+              <input id="username" type="email" placeholder="example@icloud.com" autocomplete="username">
+            </div>
+            <div class="form-group">
+              <label for="domain">iCloud 服务器区域</label>
+              <select id="domain">
+                <option value="cn">云上贵州（中国大陆 cn）</option>
+                <option value="com">国际服务器（com）</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="watch_interval">定时同步间隔（秒）</label>
+              <input id="watch_interval" type="number" min="0" step="60" value="3600">
+              <span class="hint">3600 = 每小时；0 = 仅执行一次</span>
+            </div>
+            <div class="form-group full">
+              <label for="directory">保存目录（懒猫网盘）</label>
+              <div class="input-row">
+                <input id="directory" type="text" placeholder="/mnt/home/Pictures/iCloud">
+                <button id="btn-browse" type="button">浏览目录</button>
+              </div>
+              <span class="hint">目录自动映射到懒猫微服网盘 <code>/lzcapp/run/mnt/home</code></span>
+            </div>
+            <div class="form-group">
+              <label for="size">照片尺寸</label>
+              <select id="size">
+                <option value="original">原始（original）</option>
+                <option value="adjusted">编辑后（adjusted）</option>
+                <option value="medium">中等（medium）</option>
+                <option value="thumb">缩略图（thumb）</option>
+                <option value="alternative">备选（alternative）</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="live_photo_size">Live Photo 视频尺寸</label>
+              <select id="live_photo_size">
+                <option value="original">原始（original）</option>
+                <option value="medium">中等（medium）</option>
+                <option value="thumb">缩略图（thumb）</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label for="folder_structure">目录命名格式</label>
+              <input id="folder_structure" type="text" placeholder="{:%Y/%m/%d}">
+              <span class="hint">默认 <code>{:%Y/%m/%d}</code>，留空不按日期分目录可填 <code>none</code></span>
+            </div>
+          </div>
+
+          <details>
+            <summary>高级选项（相册过滤 / ADP 加密 / 附加参数）</summary>
+            <div class="inner">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="album">指定相册</label>
+                  <input id="album" type="text" placeholder="留空则同步全部照片">
+                </div>
+                <div class="form-group">
+                  <label for="threads_num">下载并发数</label>
+                  <input id="threads_num" type="number" min="1" max="32" value="5">
+                </div>
+                <div class="form-group">
+                  <label for="recent">仅同步最近 N 张（0 = 全部）</label>
+                  <input id="recent" type="number" min="0" value="0">
+                </div>
+                <div class="form-group">
+                  <label for="until_found">连续存在 N 张后停止（0 = 关闭）</label>
+                  <input id="until_found" type="number" min="0" value="0">
+                </div>
+                <div class="form-group">
+                  <label for="log_level">日志级别</label>
+                  <select id="log_level">
+                    <option value="info">info</option>
+                    <option value="debug">debug</option>
+                    <option value="error">error</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="extra_args">附加 CLI 参数</label>
+                  <input id="extra_args" type="text" placeholder="例如 --set-exif-datetime">
+                </div>
+              </div>
+              <div class="checks">
+                <label class="check-item"><input type="checkbox" id="auto_start" checked> 容器启动时自动运行</label>
+                <label class="check-item"><input type="checkbox" id="keep_unicode" checked> 保留 Unicode 文件名</label>
+                <label class="check-item"><input type="checkbox" id="skip_videos"> 跳过视频</label>
+                <label class="check-item"><input type="checkbox" id="skip_live_photos"> 跳过 Live Photo</label>
+                <label class="check-item"><input type="checkbox" id="skip_screenshots"> 跳过截屏</label>
+                <label class="check-item"><input type="checkbox" id="set_exif_datetime"> 写入 EXIF 时间</label>
+                <label class="check-item"><input type="checkbox" id="adp_web_access"> 启用 ADP 网页访问</label>
+                <label class="check-item"><input type="checkbox" id="auto_delete"> 自动删除远端已删文件</label>
+                <label class="check-item"><input type="checkbox" id="auth_only"> 仅验证登录态</label>
+                <label class="check-item"><input type="checkbox" id="dry_run"> 干跑测试（不写盘）</label>
+              </div>
+            </div>
+          </details>
+
+          <div class="form-footer">
+            <button id="btn-save" type="submit">保存配置</button>
+            <button class="primary" id="btn-save-start" type="button">保存并启动同步</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="logs" type="button">实时日志</button>
+          <button class="tab-btn" data-tab="activity" type="button">最近下载</button>
+          <button class="tab-btn" data-tab="guide" type="button">使用说明</button>
+          <div class="tab-spacer"></div>
+          <button id="btn-clear-logs" type="button" style="padding:4px 10px;font-size:12px;">清空日志</button>
+        </div>
+
+        <div class="tab-panel active" id="panel-logs">
+          <pre class="logs" id="log-box">暂无日志</pre>
+        </div>
+        <div class="tab-panel" id="panel-activity">
+          <div class="activity-list" id="activity-box">暂无下载记录</div>
+        </div>
+        <div class="tab-panel" id="panel-guide">
+          <div class="guide-box">
+            <h3>1. 使用前准备</h3>
+            <p>请在 iPhone / iPad 打开：<code>设置 → Apple ID → iCloud → 通过网页访问 iCloud 数据</code>。</p>
+            <p>如果开启了「高级数据保护（ADP）」，可关闭该选项或在「高级选项」中勾选 <code>启用 ADP 网页访问</code>。</p>
+            <h3>2. 安全与登录态</h3>
+            <p>本应用<strong>不会在配置文件中保存你的 Apple ID 明文密码</strong>。首次启动或 Cookie 过期时，顶部会出现黄色验证卡片，输入密码及 6 位 2FA 验证码即可生成 Cookie，并持久保存在 <code>/lzcapp/var/data/cookies</code>。</p>
+            <h3>3. 文件保存位置</h3>
+            <p>默认保存至网盘 <code>/mnt/home/Pictures/iCloud</code>（在懒猫网盘的 <code>Pictures/iCloud</code> 目录直接查看）。</p>
+            <h3>4. 区域选择</h3>
+            <p>中国大陆账号请选择 <code>云上贵州（cn）</code>，海外账号请选择 <code>国际服务器（com）</code>。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="dir-modal">
+    <div class="modal">
+      <h3>选择网盘保存目录</h3>
+      <div class="dir-path" id="dir-current">/mnt/home</div>
+      <div class="dir-list" id="dir-list"></div>
+      <div class="modal-actions">
+        <button id="dir-cancel" type="button">取消</button>
+        <button class="primary" id="dir-select" type="button">选择此目录</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STATE_LABELS = {
+      stopped: "未启动",
+      starting: "启动中",
+      need_password: "等待输入密码",
+      supplied_password: "验证密码中",
+      checking_password: "验证密码中",
+      need_mfa: "等待 2FA 验证码",
+      supplied_mfa: "校验验证码中",
+      checking_mfa: "校验验证码中",
+      syncing: "同步中",
+      waiting: "等待下次同步",
+      idle: "空闲",
+      no_input_needed: "运行中",
+      error: "运行异常"
+    };
+
+    let formDirty = false;
+    let currentAuthMode = "";
+    let currentBrowsePath = "/mnt/home";
+
+    function toast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast show" + (isError ? " error" : "");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.className = "toast"; }, 2600);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { "Content-Type": "application/json" },
+        ...opts
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+      return data;
+    }
+
+    function readForm() {
+      return {
+        username: document.getElementById("username").value.trim(),
+        domain: document.getElementById("domain").value,
+        directory: document.getElementById("directory").value.trim(),
+        watch_interval: parseInt(document.getElementById("watch_interval").value || "0", 10),
+        size: document.getElementById("size").value,
+        live_photo_size: document.getElementById("live_photo_size").value,
+        folder_structure: document.getElementById("folder_structure").value.trim(),
+        album: document.getElementById("album").value.trim(),
+        threads_num: parseInt(document.getElementById("threads_num").value || "5", 10),
+        recent: parseInt(document.getElementById("recent").value || "0", 10),
+        until_found: parseInt(document.getElementById("until_found").value || "0", 10),
+        log_level: document.getElementById("log_level").value,
+        extra_args: document.getElementById("extra_args").value.trim(),
+        auto_start: document.getElementById("auto_start").checked,
+        keep_unicode: document.getElementById("keep_unicode").checked,
+        skip_videos: document.getElementById("skip_videos").checked,
+        skip_live_photos: document.getElementById("skip_live_photos").checked,
+        skip_screenshots: document.getElementById("skip_screenshots").checked,
+        set_exif_datetime: document.getElementById("set_exif_datetime").checked,
+        adp_web_access: document.getElementById("adp_web_access").checked,
+        auto_delete: document.getElementById("auto_delete").checked,
+        auth_only: document.getElementById("auth_only").checked,
+        dry_run: document.getElementById("dry_run").checked
+      };
+    }
+
+    function fillForm(cfg) {
+      document.getElementById("username").value = cfg.username || "";
+      document.getElementById("domain").value = cfg.domain || "cn";
+      document.getElementById("directory").value = cfg.directory || "";
+      document.getElementById("watch_interval").value = cfg.watch_interval ?? 3600;
+      document.getElementById("size").value = cfg.size || "original";
+      document.getElementById("live_photo_size").value = cfg.live_photo_size || "original";
+      document.getElementById("folder_structure").value = cfg.folder_structure || "{:%Y/%m/%d}";
+      document.getElementById("album").value = cfg.album || "";
+      document.getElementById("threads_num").value = cfg.threads_num ?? 5;
+      document.getElementById("recent").value = cfg.recent ?? 0;
+      document.getElementById("until_found").value = cfg.until_found ?? 0;
+      document.getElementById("log_level").value = cfg.log_level || "info";
+      document.getElementById("extra_args").value = cfg.extra_args || "";
+      document.getElementById("auto_start").checked = !!cfg.auto_start;
+      document.getElementById("keep_unicode").checked = !!cfg.keep_unicode;
+      document.getElementById("skip_videos").checked = !!cfg.skip_videos;
+      document.getElementById("skip_live_photos").checked = !!cfg.skip_live_photos;
+      document.getElementById("skip_screenshots").checked = !!cfg.skip_screenshots;
+      document.getElementById("set_exif_datetime").checked = !!cfg.set_exif_datetime;
+      document.getElementById("adp_web_access").checked = !!cfg.adp_web_access;
+      document.getElementById("auto_delete").checked = !!cfg.auto_delete;
+      document.getElementById("auth_only").checked = !!cfg.auth_only;
+      document.getElementById("dry_run").checked = !!cfg.dry_run;
+    }
+
+    function renderState(s) {
+      const st = s.state || "stopped";
+      const badge = document.getElementById("state-badge");
+      badge.className = "badge " + st;
+      badge.textContent = STATE_LABELS[st] || st;
+
+      document.getElementById("version-info").textContent =
+        (s.version ? "icloudpd " + s.version : "icloudpd") +
+        " · Cookie 文件：" + (s.cookie_files || 0);
+
+      let detail = "已停止";
+      if (s.running) {
+        const up = s.upstream || {};
+        const prog = up.progress || {};
+        if (st === "waiting" && prog.waiting_seconds) {
+          detail = "下次同步倒计时：" + prog.waiting_seconds + " 秒 · 累计下载：" + (up.downloaded_total || 0);
+        } else if (st === "syncing") {
+          detail = (prog.last_message || "正在扫描/下载照片...") + " · 累计下载：" + (up.downloaded_total || 0);
+        } else if (st === "need_password") {
+          detail = "请在下方输入 Apple ID 密码以继续登录";
+        } else if (st === "need_mfa") {
+          detail = "请在受信任设备查看 6 位验证码并输入";
+        } else {
+          detail = "PID " + s.pid + " · 目标目录：" + (s.config?.directory || "");
+        }
+        if (up.error) detail += " · 提示：" + up.error;
+      } else if (s.last_error) {
+        detail = "错误：" + s.last_error;
+      } else if (!s.config?.username) {
+        detail = "请先填写 Apple ID 并保存配置";
+      }
+      document.getElementById("state-detail").textContent = detail;
+
+      const progWrap = document.getElementById("progress-wrap");
+      const prog = s.upstream?.progress;
+      if (s.running && prog && prog.photos_count > 0) {
+        progWrap.style.display = "block";
+        const pct = Math.max(0, Math.min(100, prog.photos_percent || 0));
+        document.getElementById("progress-fill").style.width = pct + "%";
+        document.getElementById("progress-text").textContent =
+          `进度：${prog.photos_counter || 0} / ${prog.photos_count} (${pct}%)`;
+      } else {
+        progWrap.style.display = "none";
+      }
+
+      document.getElementById("btn-start").disabled = !!s.running;
+      document.getElementById("btn-stop").disabled = !s.running;
+      document.getElementById("btn-resume").style.display =
+        (s.running && st === "waiting") ? "inline-block" : "none";
+
+      // Auth card
+      const authCard = document.getElementById("auth-card");
+      const authInput = document.getElementById("auth-input");
+      if (st === "need_password" || st === "need_mfa") {
+        authCard.classList.add("show");
+        if (currentAuthMode !== st) {
+          currentAuthMode = st;
+          authInput.value = "";
+          if (st === "need_password") {
+            document.getElementById("auth-title").textContent = "请输入 Apple ID 密码";
+            document.getElementById("auth-desc").textContent = "密码仅通过本机内存转发给 icloudpd 生成登录态 Cookie，不会被写入磁盘。";
+            authInput.type = "password";
+            authInput.placeholder = "Apple ID 密码";
+          } else {
+            document.getElementById("auth-title").textContent = "请输入双重认证（2FA）验证码";
+            document.getElementById("auth-desc").textContent = "请在 iPhone / iPad / Mac 弹窗或短信中查看 6 位验证码。";
+            authInput.type = "text";
+            authInput.placeholder = "6 位数字验证码";
+          }
+        }
+      } else {
+        authCard.classList.remove("show");
+        currentAuthMode = "";
+      }
+
+      // Recent activity
+      const actBox = document.getElementById("activity-box");
+      const files = s.recent_activity?.files || [];
+      if (files.length === 0) {
+        actBox.textContent = "暂无下载记录";
+      } else {
+        actBox.innerHTML = "";
+        for (const item of files) {
+          const div = document.createElement("div");
+          div.className = "activity-item";
+          div.textContent = typeof item === "string" ? item : JSON.stringify(item);
+          actBox.appendChild(div);
+        }
+      }
+    }
+
+    async function refresh() {
+      try {
+        const s = await api("/api/state");
+        if (!formDirty && s.config) fillForm(s.config);
+        renderState(s);
+        const l = await api("/api/logs");
+        const box = document.getElementById("log-box");
+        const lines = l.lines || [];
+        const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+        box.textContent = lines.length ? lines.join("\n") : "暂无日志";
+        if (atBottom) box.scrollTop = box.scrollHeight;
+      } catch (e) {
+        document.getElementById("state-detail").textContent = "状态获取失败: " + e.message;
+      }
+    }
+
+    async function loadDir(path) {
+      const data = await api("/api/dirs?path=" + encodeURIComponent(path || ""));
+      currentBrowsePath = data.path;
+      document.getElementById("dir-current").textContent = data.path;
+      const list = document.getElementById("dir-list");
+      list.innerHTML = "";
+      if (data.parent) {
+        const up = document.createElement("div");
+        up.className = "dir-item";
+        up.textContent = "↩ 返回上一级";
+        up.onclick = () => loadDir(data.parent);
+        list.appendChild(up);
+      }
+      if (!data.dirs || data.dirs.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "dir-item";
+        empty.style.color = "#64748b";
+        empty.textContent = "（此目录下无子文件夹）";
+        list.appendChild(empty);
+      } else {
+        for (const name of data.dirs) {
+          const row = document.createElement("div");
+          row.className = "dir-item";
+          row.textContent = "📁 " + name;
+          const nextPath = data.path.replace(/\/$/, "") + "/" + name;
+          row.onclick = () => loadDir(nextPath);
+          list.appendChild(row);
+        }
+      }
+    }
+
+    document.getElementById("cfg-form").addEventListener("input", () => { formDirty = true; });
+    document.getElementById("cfg-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/config", { method: "POST", body: JSON.stringify({ config: readForm(), restart: false }) });
+        formDirty = false;
+        toast("配置已保存");
+        refresh();
+      } catch (err) { toast(err.message, true); }
+    });
+    document.getElementById("btn-save-start").addEventListener("click", async () => {
+      try {
+        await api("/api/config", { method: "POST", body: JSON.stringify({ config: readForm(), restart: true }) });
+        formDirty = false;
+        toast("已保存并启动同步");
+        refresh();
+      } catch (err) { toast(err.message, true); }
+    });
+    document.getElementById("btn-start").addEventListener("click", async () => {
+      try { await api("/api/start", { method: "POST" }); toast("已启动同步"); refresh(); }
+      catch (err) { toast(err.message, true); }
+    });
+    document.getElementById("btn-stop").addEventListener("click", async () => {
+      try { await api("/api/stop", { method: "POST" }); toast("已停止同步"); refresh(); }
+      catch (err) { toast(err.message, true); }
+    });
+    document.getElementById("btn-resume").addEventListener("click", async () => {
+      try { await api("/api/resume", { method: "POST" }); toast("已触发立即同步"); refresh(); }
+      catch (err) { toast(err.message, true); }
+    });
+    document.getElementById("btn-clear-cookies").addEventListener("click", async () => {
+      if (!confirm("确定要停止同步并清除已保存的 iCloud 登录态 Cookie 吗？")) return;
+      try { await api("/api/cookies/clear", { method: "POST" }); toast("已清除登录态"); refresh(); }
+      catch (err) { toast(err.message, true); }
+    });
+    document.getElementById("btn-clear-logs").addEventListener("click", async () => {
+      try { await api("/api/logs/clear", { method: "POST" }); refresh(); }
+      catch (err) { toast(err.message, true); }
+    });
+    document.getElementById("auth-submit").addEventListener("click", async () => {
+      const val = document.getElementById("auth-input").value;
+      if (!val) return toast("请输入验证内容", true);
+      try {
+        if (currentAuthMode === "need_password") {
+          await api("/api/auth/password", { method: "POST", body: JSON.stringify({ password: val }) });
+          toast("密码已提交");
+        } else {
+          await api("/api/auth/code", { method: "POST", body: JSON.stringify({ code: val }) });
+          toast("验证码已提交");
+        }
+        document.getElementById("auth-input").value = "";
+        setTimeout(refresh, 800);
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.getElementById("btn-browse").addEventListener("click", async () => {
+      try {
+        await loadDir(document.getElementById("directory").value || "/mnt/home");
+      } catch {
+        try { await loadDir("/mnt/home"); } catch (e) { toast(e.message, true); return; }
+      }
+      document.getElementById("dir-modal").classList.add("show");
+    });
+    document.getElementById("dir-cancel").addEventListener("click", () => {
+      document.getElementById("dir-modal").classList.remove("show");
+    });
+    document.getElementById("dir-select").addEventListener("click", () => {
+      document.getElementById("directory").value = currentBrowsePath;
+      formDirty = true;
+      document.getElementById("dir-modal").classList.remove("show");
+    });
+
+    refresh();
+    setInterval(refresh, 2500);
+  </script>
+</body>
+</html>
