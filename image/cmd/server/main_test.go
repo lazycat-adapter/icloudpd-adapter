@@ -68,6 +68,69 @@ func TestBuildArgs(t *testing.T) {
 			t.Errorf("missing arg %q in %v", want, args)
 		}
 	}
+	if slices.Contains(args, "--threads-num") {
+		t.Errorf("deprecated --threads-num flag should not be passed: %v", args)
+	}
+}
+
+func TestLogErrorTracking(t *testing.T) {
+	mockUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/status":
+			_ = json.NewEncoder(w).Encode(map[string]any{"state": "waiting"})
+		case "/password":
+			w.WriteHeader(http.StatusOK)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mockUpstream.Close()
+
+	app := newTestApp(t, mockUpstream.URL)
+	srv := httptest.NewServer(app.handler())
+	defer srv.Close()
+
+	app.observeLogLine("2026-12-23 15:01:20 ERROR    Apple iCloud setup is not complete. Please log into https://icloud.com/ to manually finish setting up your iCloud service (AUTHENTICATION_FAILED)")
+	app.observeLogLine("2026-12-23 15:01:20 ERROR    library exception: Apple iCloud setup is not complete.")
+	app.observeLogLine("2026-12-23 15:01:20 ERROR    Error processing user alice@test.com, continuing with next user...")
+
+	resp, err := http.Get(srv.URL + "/api/state")
+	if err != nil {
+		t.Fatalf("GET /api/state failed: %v", err)
+	}
+	var st struct {
+		LastLogError string `json:"last_log_error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
+		t.Fatalf("decode state failed: %v", err)
+	}
+	if !strings.Contains(st.LastLogError, "Apple iCloud setup is not complete") {
+		t.Fatalf("expected specific error preserved, got %q", st.LastLogError)
+	}
+
+	app.observeLogLine("2026-12-23 15:05:00 INFO     Looking up all photos...")
+	app.mu.Lock()
+	afterProgress := app.lastLogError
+	app.mu.Unlock()
+	if afterProgress != "" {
+		t.Fatalf("expected progress marker to clear lastLogError, got %q", afterProgress)
+	}
+
+	app.observeLogLine("2026-12-23 15:06:00 INFO     Apple iCloud is temporary refusing to serve icloudpd")
+	app.mu.Lock()
+	rateLimited := app.lastLogError
+	app.mu.Unlock()
+	if !strings.Contains(rateLimited, "temporary refusing") {
+		t.Fatalf("expected rate limit captured, got %q", rateLimited)
+	}
+
+	_, _ = http.Post(srv.URL+"/api/auth/password", "application/json", strings.NewReader(`{"password":"pw123"}`))
+	app.mu.Lock()
+	afterPass := app.lastLogError
+	app.mu.Unlock()
+	if afterPass != "" {
+		t.Fatalf("expected password submit to clear lastLogError, got %q", afterPass)
+	}
 }
 
 func TestValidateDirectoryAndExtraArgs(t *testing.T) {

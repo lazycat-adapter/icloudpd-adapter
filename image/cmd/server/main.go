@@ -115,15 +115,16 @@ type App struct {
 	version     string
 	httpClient  *http.Client
 
-	mu       sync.Mutex
-	cfg      Config
-	running  bool
-	pid      int
-	cmd      *exec.Cmd
-	lastErr  string
-	exitCode *int
-	started  time.Time
-	stopping bool
+	mu           sync.Mutex
+	cfg          Config
+	running      bool
+	pid          int
+	cmd          *exec.Cmd
+	lastErr      string
+	lastLogError string
+	exitCode     *int
+	started      time.Time
+	stopping     bool
 
 	logs LogRing
 }
@@ -376,7 +377,6 @@ func (a *App) buildArgs(cfg Config) ([]string, error) {
 		"--live-photo-size", cfg.LivePhotoSize,
 		"--folder-structure", cfg.FolderStructure,
 		"--log-level", cfg.LogLevel,
-		"--threads-num", strconv.Itoa(cfg.ThreadsNum),
 	}
 	if cfg.WatchInterval > 0 {
 		args = append(args, "--watch-with-interval", strconv.Itoa(cfg.WatchInterval))
@@ -463,6 +463,7 @@ func (a *App) startProcess() error {
 	a.running = true
 	a.pid = cmd.Process.Pid
 	a.lastErr = ""
+	a.lastLogError = ""
 	a.exitCode = nil
 	a.started = time.Now()
 	a.stopping = false
@@ -476,6 +477,44 @@ func (a *App) startProcess() error {
 	return nil
 }
 
+func (a *App) observeLogLine(line string) {
+	if line == "" {
+		return
+	}
+	for _, marker := range []string{
+		"Looking up all photos",
+		"Downloading ",
+		"All photos have been downloaded",
+		"Two-factor authentication",
+		"Successfully authenticated",
+	} {
+		if strings.Contains(line, marker) {
+			a.mu.Lock()
+			a.lastLogError = ""
+			a.mu.Unlock()
+			return
+		}
+	}
+
+	var msg string
+	if idx := strings.Index(line, " ERROR "); idx >= 0 {
+		msg = strings.TrimSpace(line[idx+len(" ERROR "):])
+	} else if strings.Contains(line, "Apple iCloud is temporary refusing to serve icloudpd") {
+		msg = strings.TrimSpace(line)
+	} else {
+		return
+	}
+	if msg == "" {
+		return
+	}
+	isGeneric := strings.HasPrefix(msg, "Error processing user ") || strings.HasPrefix(msg, "library exception:")
+	a.mu.Lock()
+	if !isGeneric || a.lastLogError == "" {
+		a.lastLogError = msg
+	}
+	a.mu.Unlock()
+}
+
 func (a *App) streamOutput(r io.Reader, prefix string) {
 	scanner := bufio.NewScanner(r)
 	buf := make([]byte, 0, 64*1024)
@@ -485,6 +524,7 @@ func (a *App) streamOutput(r io.Reader, prefix string) {
 		if line == "" {
 			continue
 		}
+		a.observeLogLine(line)
 		if prefix != "" {
 			a.logs.Add(prefix + line)
 		} else {
@@ -629,6 +669,7 @@ func (a *App) handler() http.Handler {
 		running := a.running
 		pid := a.pid
 		lastErr := a.lastErr
+		lastLogError := a.lastLogError
 		exitCode := a.exitCode
 		started := a.started
 		a.mu.Unlock()
@@ -664,6 +705,7 @@ func (a *App) handler() http.Handler {
 			"pid":              pid,
 			"started_at":       startedAt,
 			"last_error":       lastErr,
+			"last_log_error":   lastLogError,
 			"exit_code":        exitCode,
 			"version":          a.version,
 			"cookie_files":     a.countCookieFiles(),
@@ -734,6 +776,9 @@ func (a *App) handler() http.Handler {
 			writeJSON(w, code, map[string]any{"error": body})
 			return
 		}
+		a.mu.Lock()
+		a.lastLogError = ""
+		a.mu.Unlock()
 		a.logs.Add("已触发立即同步")
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	})
@@ -775,6 +820,9 @@ func (a *App) handler() http.Handler {
 			return
 		}
 		_ = respText
+		a.mu.Lock()
+		a.lastLogError = ""
+		a.mu.Unlock()
 		a.logs.Add("已向 icloudpd 提交 Apple ID 密码（未落盘保存）")
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	})
@@ -802,6 +850,9 @@ func (a *App) handler() http.Handler {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "验证码无效或当前不在验证状态"})
 			return
 		}
+		a.mu.Lock()
+		a.lastLogError = ""
+		a.mu.Unlock()
 		a.logs.Add("已向 icloudpd 提交 2FA 验证码")
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	})
@@ -819,6 +870,9 @@ func (a *App) handler() http.Handler {
 				removed++
 			}
 		}
+		a.mu.Lock()
+		a.lastLogError = ""
+		a.mu.Unlock()
 		a.logs.Add(fmt.Sprintf("已清除登录态 Cookie（%d 项）", removed))
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "removed": removed})
 	})

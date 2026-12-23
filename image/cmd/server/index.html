@@ -115,8 +115,20 @@
     .auth-card.show { display: block; }
     .auth-card h2 { font-size: 15px; color: #92400e; margin-bottom: 6px; }
     .auth-card p { font-size: 13px; color: #78350f; margin-bottom: 10px; }
-    .auth-row { display: flex; gap: 10px; flex-wrap: wrap; max-width: 480px; }
+    .auth-row { display: flex; gap: 10px; flex-wrap: wrap; max-width: 640px; }
     .auth-row input { flex: 1; min-width: 200px; }
+    .auth-error {
+      display: none;
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border: 1px solid #fecaca;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .auth-error.show { display: block; }
 
     .grid {
       display: grid;
@@ -273,9 +285,11 @@
     <div class="card auth-card" id="auth-card">
       <h2 id="auth-title">需要身份验证</h2>
       <p id="auth-desc"></p>
+      <div class="auth-error" id="auth-error"></div>
       <div class="auth-row">
         <input id="auth-input" type="password" placeholder="请输入...">
         <button class="primary" id="auth-submit" type="button">提交验证</button>
+        <button class="danger" id="auth-reset-cookies" type="button">清除登录态并重试</button>
       </div>
     </div>
 
@@ -342,8 +356,12 @@
                   <input id="album" type="text" placeholder="留空则同步全部照片">
                 </div>
                 <div class="form-group">
-                  <label for="threads_num">下载并发数</label>
-                  <input id="threads_num" type="number" min="1" max="32" value="5">
+                  <label for="log_level">日志级别</label>
+                  <select id="log_level">
+                    <option value="info">info</option>
+                    <option value="debug">debug</option>
+                    <option value="error">error</option>
+                  </select>
                 </div>
                 <div class="form-group">
                   <label for="recent">仅同步最近 N 张（0 = 全部）</label>
@@ -353,15 +371,7 @@
                   <label for="until_found">连续存在 N 张后停止（0 = 关闭）</label>
                   <input id="until_found" type="number" min="0" value="0">
                 </div>
-                <div class="form-group">
-                  <label for="log_level">日志级别</label>
-                  <select id="log_level">
-                    <option value="info">info</option>
-                    <option value="debug">debug</option>
-                    <option value="error">error</option>
-                  </select>
-                </div>
-                <div class="form-group">
+                <div class="form-group full">
                   <label for="extra_args">附加 CLI 参数</label>
                   <input id="extra_args" type="text" placeholder="例如 --set-exif-datetime">
                 </div>
@@ -483,7 +493,7 @@
         live_photo_size: document.getElementById("live_photo_size").value,
         folder_structure: document.getElementById("folder_structure").value.trim(),
         album: document.getElementById("album").value.trim(),
-        threads_num: parseInt(document.getElementById("threads_num").value || "5", 10),
+        threads_num: 5,
         recent: parseInt(document.getElementById("recent").value || "0", 10),
         until_found: parseInt(document.getElementById("until_found").value || "0", 10),
         log_level: document.getElementById("log_level").value,
@@ -510,7 +520,6 @@
       document.getElementById("live_photo_size").value = cfg.live_photo_size || "original";
       document.getElementById("folder_structure").value = cfg.folder_structure || "{:%Y/%m/%d}";
       document.getElementById("album").value = cfg.album || "";
-      document.getElementById("threads_num").value = cfg.threads_num ?? 5;
       document.getElementById("recent").value = cfg.recent ?? 0;
       document.getElementById("until_found").value = cfg.until_found ?? 0;
       document.getElementById("log_level").value = cfg.log_level || "info";
@@ -527,11 +536,44 @@
       document.getElementById("dry_run").checked = !!cfg.dry_run;
     }
 
+    function explainAuthError(raw) {
+      const text = String(raw || "").trim();
+      if (!text) return "";
+      const low = text.toLowerCase();
+      if (low.includes("-20101") || low.includes("invalid email/password")) {
+        return "邮箱或密码错误（-20101）。请确认使用的是 Apple ID 主密码（不要使用 App 专用密码），且服务器区域选择正确；若确认密码无误，请先点击「清除登录态并重试」。";
+      }
+      if (low.includes("setup is not complete") || low.includes("zone_not_found")) {
+        return "苹果侧尚未完成 iCloud 初始化。请先在浏览器打开 https://www.icloud.com/ 登录该账号，同意条款并打开「照片」确认可正常浏览后，再点击「清除登录态并重试」。";
+      }
+      if (low.includes("failed to initiate srp") || low.includes("(412)")) {
+        return "苹果拒绝了登录握手（HTTP 412，常见于残留脏 Cookie、待确认条款或账号风控）。请先登录 icloud.com 确认无待处理提示，再点击「清除登录态并重试」。";
+      }
+      if (low.includes("temporary refusing")) {
+        return "苹果暂时限制了频繁登录请求，请等待 1～2 分钟后再试，避免连续重试触发风控。";
+      }
+      if (low.includes("(421)") || low.includes("authentication required")) {
+        return "当前登录态已失效（HTTP 421），请重新输入密码验证。";
+      }
+      const compact = text.replace(/\s+/g, " ");
+      return compact.length > 240 ? compact.slice(0, 240) + "..." : compact;
+    }
+
     function renderState(s) {
       const st = s.state || "stopped";
+      const up = s.upstream || {};
+      const logErr = s.last_log_error || "";
+      const friendlyErr = explainAuthError(up.error || logErr);
+      const waitingWithError = !!(s.running && st === "waiting" && logErr);
+
       const badge = document.getElementById("state-badge");
-      badge.className = "badge " + st;
-      badge.textContent = STATE_LABELS[st] || st;
+      if (waitingWithError) {
+        badge.className = "badge error";
+        badge.textContent = "认证/同步失败（等待重试）";
+      } else {
+        badge.className = "badge " + st;
+        badge.textContent = STATE_LABELS[st] || st;
+      }
 
       document.getElementById("version-info").textContent =
         (s.version ? "icloudpd " + s.version : "icloudpd") +
@@ -539,9 +581,10 @@
 
       let detail = "已停止";
       if (s.running) {
-        const up = s.upstream || {};
         const prog = up.progress || {};
-        if (st === "waiting" && prog.waiting_seconds) {
+        if (waitingWithError) {
+          detail = friendlyErr + (prog.waiting_seconds ? "（下次重试倒计时：" + prog.waiting_seconds + " 秒）" : "");
+        } else if (st === "waiting" && prog.waiting_seconds) {
           detail = "下次同步倒计时：" + prog.waiting_seconds + " 秒 · 累计下载：" + (up.downloaded_total || 0);
         } else if (st === "syncing") {
           detail = (prog.last_message || "正在扫描/下载照片...") + " · 累计下载：" + (up.downloaded_total || 0);
@@ -552,9 +595,9 @@
         } else {
           detail = "PID " + s.pid + " · 目标目录：" + (s.config?.directory || "");
         }
-        if (up.error) detail += " · 提示：" + up.error;
+        if (!waitingWithError && up.error) detail += " · 提示：" + explainAuthError(up.error);
       } else if (s.last_error) {
-        detail = "错误：" + s.last_error;
+        detail = "错误：" + explainAuthError(s.last_error);
       } else if (!s.config?.username) {
         detail = "请先填写 Apple ID 并保存配置";
       }
@@ -580,8 +623,16 @@
       // Auth card
       const authCard = document.getElementById("auth-card");
       const authInput = document.getElementById("auth-input");
+      const authErrEl = document.getElementById("auth-error");
       if (st === "need_password" || st === "need_mfa") {
         authCard.classList.add("show");
+        if (friendlyErr) {
+          authErrEl.textContent = friendlyErr;
+          authErrEl.classList.add("show");
+        } else {
+          authErrEl.textContent = "";
+          authErrEl.classList.remove("show");
+        }
         if (currentAuthMode !== st) {
           currentAuthMode = st;
           authInput.value = "";
@@ -599,6 +650,8 @@
         }
       } else {
         authCard.classList.remove("show");
+        authErrEl.textContent = "";
+        authErrEl.classList.remove("show");
         currentAuthMode = "";
       }
 
@@ -703,6 +756,14 @@
     document.getElementById("btn-clear-logs").addEventListener("click", async () => {
       try { await api("/api/logs/clear", { method: "POST" }); refresh(); }
       catch (err) { toast(err.message, true); }
+    });
+    document.getElementById("auth-reset-cookies").addEventListener("click", async () => {
+      try {
+        await api("/api/cookies/clear", { method: "POST" });
+        await api("/api/start", { method: "POST" });
+        toast("已清除登录态并重新启动");
+        setTimeout(refresh, 600);
+      } catch (err) { toast(err.message, true); }
     });
     document.getElementById("auth-submit").addEventListener("click", async () => {
       const val = document.getElementById("auth-input").value;
