@@ -5,19 +5,19 @@ source:
     ref: refs/tags/v1.36.2
     revision: 7c6eb78437be996e15adb8716e23d187387dc518
     tag: v1.36.2
-fingerprint: sha256:5c36f608393beda68e487c2c00090c0d9ef81476b53a059632e83cf01bf2a5b2
-status: submitted
+fingerprint: sha256:96ebb0bac96772b3fc441a487ab744c52e3d768c27a3dc40dce9128fd53ba53f
+status: packaged
 images:
     - id: web
-      source_ref: ghcr.io/lazycat-adapter/icloudpd-adapter:1.36.3-5c36f608393b@sha256:a869556a4b64d467214122a5a38caaf6b0a2b165ba8eba0c9b0c80aa5495847e
-      source_digest: sha256:a869556a4b64d467214122a5a38caaf6b0a2b165ba8eba0c9b0c80aa5495847e
-      runtime_ref: registry.lazycat.cloud/peter/lazycat-adapter/icloudpd-adapter:34762b3d500e01ac
+      source_ref: ghcr.io/lazycat-adapter/icloudpd-adapter:1.36.4-96ebb0bac967@sha256:b0a0fe66117ecf7a133304562bde28400fdd21842c4f3a30e42034ea0e61b63e
+      source_digest: sha256:b0a0fe66117ecf7a133304562bde28400fdd21842c4f3a30e42034ea0e61b63e
+      runtime_ref: registry.lazycat.cloud/peter/lazycat-adapter/icloudpd-adapter:ad18a22224220dca
 application:
     package: peter.lazycat.app.icloudpd
-    version: 1.36.3
-    lpk_sha256: 333b69f828372342ad21fc3b73a5c2b75bb7a5ec3894fd3f50b8ccf73ee49429
+    version: 1.36.4
+    lpk_sha256: f68e1c42bdf70bfd89d6fdbb3081b547d52e0f7c57f554957941253c09383323
     changelog: |-
-        Upstream 1.36.3
+        Upstream 1.36.4
         ## 1.36.2 (2026-12-12)
 
         - fix: signing in now sends the `X-Apple-Frame-Id` header; without it, Apple has answered the first sign-in step with "503 Service Temporarily Unavailable" since December 2026 ("Apple iCloud is temporary refusing to serve icloudpd") [#1557](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1557)
@@ -263,7 +263,7 @@ application:
 
 
         **Full Changelog**: https://github.com/icloud-photos-downloader/icloud_photos_downloader/compare/v1.36.1...v1.36.2
-packaged_at: 2026-12-23T06:32:32.905259145Z
+packaged_at: 2026-12-23T08:22:41.198467018Z
 reviews:
     - id: 25995
       source:
