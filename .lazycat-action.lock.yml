@@ -275,10 +275,11 @@ reviews:
       fingerprint: sha256:5c36f608393beda68e487c2c00090c0d9ef81476b53a059632e83cf01bf2a5b2
       application_version: 1.36.3
       lpk_sha256: 333b69f828372342ad21fc3b73a5c2b75bb7a5ec3894fd3f50b8ccf73ee49429
-      status: waiting
+      status: canceled
+      reason: 开发者提交新的审核，系统自动取消旧审核
       created_at: 2026-12-23T06:33:00.84Z
       submitted_at: 2026-12-23T06:33:01.003216007Z
-      checked_at: 2026-12-23T06:33:01.00321657Z
+      checked_at: 2026-12-24T10:53:24.845640013Z
     - id: 26002
       source:
         kind: git
