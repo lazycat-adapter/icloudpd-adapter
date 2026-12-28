@@ -540,6 +540,12 @@
       const text = String(raw || "").trim();
       if (!text) return "";
       const low = text.toLowerCase();
+      if (low.includes("apple insists on using") && low.includes("icloud.com.cn")) {
+        return "该 Apple ID 属于中国大陆区（云上贵州），请将「iCloud 服务器区域」切换为「云上贵州（cn）」后重新启动。";
+      }
+      if (low.includes("apple insists on using") && low.includes("icloud.com")) {
+        return "该 Apple ID 属于国际区（iCloud.com），请将「iCloud 服务器区域」切换为「国际服务器（com）」后重新启动。";
+      }
       if (low.includes("-20101") || low.includes("invalid email/password")) {
         return "邮箱或密码错误（-20101）。请确认使用的是 Apple ID 主密码（不要使用 App 专用密码），且服务器区域选择正确；若确认密码无误，请先点击「清除登录态并重试」。";
       }
@@ -596,8 +602,8 @@
           detail = "PID " + s.pid + " · 目标目录：" + (s.config?.directory || "");
         }
         if (!waitingWithError && up.error) detail += " · 提示：" + explainAuthError(up.error);
-      } else if (s.last_error) {
-        detail = "错误：" + explainAuthError(s.last_error);
+      } else if (logErr || s.last_error) {
+        detail = "错误：" + explainAuthError(logErr || s.last_error);
       } else if (!s.config?.username) {
         detail = "请先填写 Apple ID 并保存配置";
       }

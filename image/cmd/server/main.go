@@ -115,16 +115,18 @@ type App struct {
 	version     string
 	httpClient  *http.Client
 
-	mu           sync.Mutex
-	cfg          Config
-	running      bool
-	pid          int
-	cmd          *exec.Cmd
-	lastErr      string
-	lastLogError string
-	exitCode     *int
-	started      time.Time
-	stopping     bool
+	mu                 sync.Mutex
+	cfg                Config
+	running            bool
+	pid                int
+	cmd                *exec.Cmd
+	lastErr            string
+	lastLogError       string
+	pendingDomainSwitch string
+	domainAutoSwitched bool
+	exitCode           *int
+	started            time.Time
+	stopping           bool
 
 	logs LogRing
 }
@@ -421,7 +423,50 @@ func (a *App) buildArgs(cfg Config) ([]string, error) {
 	return args, nil
 }
 
+func detectRequiredDomain(line string) string {
+	low := strings.ToLower(line)
+	if !strings.Contains(low, "apple insists on using") {
+		return ""
+	}
+	if strings.Contains(low, "icloud.com.cn") {
+		return "cn"
+	}
+	if strings.Contains(low, "icloud.com") {
+		return "com"
+	}
+	return ""
+}
+
+func domainLabel(domain string) string {
+	switch domain {
+	case "cn":
+		return "云上贵州（cn）"
+	case "com":
+		return "国际服务器（com）"
+	default:
+		return domain
+	}
+}
+
+func (a *App) clearCookieFiles() (int, error) {
+	entries, err := os.ReadDir(a.cookieDir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return 0, err
+	}
+	removed := 0
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(a.cookieDir, e.Name())); err == nil {
+			removed++
+		}
+	}
+	return removed, nil
+}
+
 func (a *App) startProcess() error {
+	return a.startProcessWithNotice("")
+}
+
+func (a *App) startProcessWithNotice(notice string) error {
 	a.mu.Lock()
 	if a.running {
 		a.mu.Unlock()
@@ -463,7 +508,8 @@ func (a *App) startProcess() error {
 	a.running = true
 	a.pid = cmd.Process.Pid
 	a.lastErr = ""
-	a.lastLogError = ""
+	a.lastLogError = notice
+	a.pendingDomainSwitch = ""
 	a.exitCode = nil
 	a.started = time.Now()
 	a.stopping = false
@@ -471,9 +517,11 @@ func (a *App) startProcess() error {
 
 	a.logs.Add(fmt.Sprintf("已启动 icloudpd (PID %d)，区域=%s，目录=%s，间隔=%ds", cmd.Process.Pid, cfg.Domain, cfg.Directory, cfg.WatchInterval))
 
-	go a.streamOutput(stdout, "")
-	go a.streamOutput(stderr, "")
-	go a.waitProcess(cmd)
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go a.streamOutput(stdout, "", &wg)
+	go a.streamOutput(stderr, "", &wg)
+	go a.waitProcess(cmd, &wg)
 	return nil
 }
 
@@ -491,15 +539,30 @@ func (a *App) observeLogLine(line string) {
 		if strings.Contains(line, marker) {
 			a.mu.Lock()
 			a.lastLogError = ""
+			a.domainAutoSwitched = false
+			a.pendingDomainSwitch = ""
 			a.mu.Unlock()
 			return
 		}
+	}
+
+	if target := detectRequiredDomain(line); target != "" {
+		msg := strings.TrimSpace(line)
+		a.mu.Lock()
+		a.lastLogError = msg
+		if target != a.cfg.Domain && !a.domainAutoSwitched {
+			a.pendingDomainSwitch = target
+		}
+		a.mu.Unlock()
+		return
 	}
 
 	var msg string
 	if idx := strings.Index(line, " ERROR "); idx >= 0 {
 		msg = strings.TrimSpace(line[idx+len(" ERROR "):])
 	} else if strings.Contains(line, "Apple iCloud is temporary refusing to serve icloudpd") {
+		msg = strings.TrimSpace(line)
+	} else if strings.Contains(line, "PyiCloud") && strings.Contains(line, "Exception:") {
 		msg = strings.TrimSpace(line)
 	} else {
 		return
@@ -515,7 +578,10 @@ func (a *App) observeLogLine(line string) {
 	a.mu.Unlock()
 }
 
-func (a *App) streamOutput(r io.Reader, prefix string) {
+func (a *App) streamOutput(r io.Reader, prefix string, wg *sync.WaitGroup) {
+	if wg != nil {
+		defer wg.Done()
+	}
 	scanner := bufio.NewScanner(r)
 	buf := make([]byte, 0, 64*1024)
 	scanner.Buffer(buf, 512*1024)
@@ -533,7 +599,10 @@ func (a *App) streamOutput(r io.Reader, prefix string) {
 	}
 }
 
-func (a *App) waitProcess(cmd *exec.Cmd) {
+func (a *App) waitProcess(cmd *exec.Cmd, wg *sync.WaitGroup) {
+	if wg != nil {
+		wg.Wait()
+	}
 	err := cmd.Wait()
 	code := 0
 	if err != nil {
@@ -546,13 +615,51 @@ func (a *App) waitProcess(cmd *exec.Cmd) {
 	}
 	a.mu.Lock()
 	wasStopping := a.stopping
+	switchTo := a.pendingDomainSwitch
+	alreadySwitched := a.domainAutoSwitched
+	curDomain := a.cfg.Domain
+	logErr := a.lastLogError
+	a.pendingDomainSwitch = ""
 	a.running = false
 	a.pid = 0
 	a.cmd = nil
 	a.stopping = false
 	a.exitCode = &code
+
+	if !wasStopping && switchTo != "" && switchTo != curDomain && !alreadySwitched {
+		a.domainAutoSwitched = true
+		a.cfg.Domain = switchTo
+		a.lastErr = ""
+		newCfg := a.cfg
+		a.mu.Unlock()
+
+		if saveErr := a.saveConfig(newCfg); saveErr != nil {
+			a.logs.Add(fmt.Sprintf("自动切换区域后保存配置失败: %v", saveErr))
+		}
+		removed, clearErr := a.clearCookieFiles()
+		if clearErr != nil {
+			a.logs.Add(fmt.Sprintf("自动切换区域后清除旧 Cookie 失败: %v", clearErr))
+		} else if removed > 0 {
+			a.logs.Add(fmt.Sprintf("已清除旧区域登录态 Cookie（%d 项）", removed))
+		}
+		label := domainLabel(switchTo)
+		a.logs.Add(fmt.Sprintf("检测到该 Apple ID 需使用%s，已自动切换服务器区域、清除旧 Cookie 并重启，请重新输入密码验证", label))
+		notice := fmt.Sprintf("苹果要求该账号使用%s，已自动为您切换服务器区域并重启，请重新输入 Apple ID 密码验证。", label)
+		if startErr := a.startProcessWithNotice(notice); startErr != nil {
+			a.mu.Lock()
+			a.lastErr = startErr.Error()
+			a.mu.Unlock()
+			a.logs.Add(fmt.Sprintf("自动切换区域后重启失败: %v", startErr))
+		}
+		return
+	}
+
 	if err != nil && !wasStopping {
-		a.lastErr = err.Error()
+		if logErr != "" {
+			a.lastErr = logErr
+		} else {
+			a.lastErr = err.Error()
+		}
 	}
 	a.mu.Unlock()
 
@@ -737,6 +844,8 @@ func (a *App) handler() http.Handler {
 		}
 		a.mu.Lock()
 		a.cfg = validated
+		a.domainAutoSwitched = false
+		a.pendingDomainSwitch = ""
 		wasRunning := a.running
 		a.mu.Unlock()
 		a.logs.Add("配置已保存")
@@ -754,6 +863,10 @@ func (a *App) handler() http.Handler {
 	})
 
 	mux.HandleFunc("POST /api/start", func(w http.ResponseWriter, _ *http.Request) {
+		a.mu.Lock()
+		a.domainAutoSwitched = false
+		a.pendingDomainSwitch = ""
+		a.mu.Unlock()
 		if err := a.startProcess(); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 			return
@@ -859,19 +972,15 @@ func (a *App) handler() http.Handler {
 
 	mux.HandleFunc("POST /api/cookies/clear", func(w http.ResponseWriter, _ *http.Request) {
 		a.stopProcess()
-		entries, err := os.ReadDir(a.cookieDir)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
+		removed, err := a.clearCookieFiles()
+		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 			return
 		}
-		removed := 0
-		for _, e := range entries {
-			if err := os.RemoveAll(filepath.Join(a.cookieDir, e.Name())); err == nil {
-				removed++
-			}
-		}
 		a.mu.Lock()
 		a.lastLogError = ""
+		a.domainAutoSwitched = false
+		a.pendingDomainSwitch = ""
 		a.mu.Unlock()
 		a.logs.Add(fmt.Sprintf("已清除登录态 Cookie（%d 项）", removed))
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "removed": removed})

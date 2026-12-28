@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func newTestApp(t *testing.T, upstreamURL string) *App {
@@ -130,6 +132,116 @@ func TestLogErrorTracking(t *testing.T) {
 	app.mu.Unlock()
 	if afterPass != "" {
 		t.Fatalf("expected password submit to clear lastLogError, got %q", afterPass)
+	}
+
+	app.observeLogLine("pyicloud_ipd.exceptions.PyiCloudConnectionException: Apple insists on using iCloud.com for your request. Please use --domain parameter")
+	app.mu.Lock()
+	pyErr := app.lastLogError
+	pending := app.pendingDomainSwitch
+	app.mu.Unlock()
+	if !strings.Contains(pyErr, "Apple insists on using iCloud.com") {
+		t.Fatalf("expected PyiCloudConnectionException captured, got %q", pyErr)
+	}
+	if pending != "com" {
+		t.Fatalf("expected pendingDomainSwitch=com, got %q", pending)
+	}
+}
+
+func TestDetectRequiredDomain(t *testing.T) {
+	for _, tc := range []struct {
+		line string
+		want string
+	}{
+		{"pyicloud_ipd.exceptions.PyiCloudConnectionException: Apple insists on using iCloud.com for your request. Please use --domain parameter", "com"},
+		{"PyiCloudConnectionException: Apple insists on using iCloud.com.cn for your request.", "cn"},
+		{"APPLE INSISTS ON USING ICLOUD.COM.CN", "cn"},
+		{"APPLE INSISTS ON USING ICLOUD.COM", "com"},
+		{"some unrelated log line mentioning icloud.com", ""},
+		{"", ""},
+	} {
+		if got := detectRequiredDomain(tc.line); got != tc.want {
+			t.Errorf("detectRequiredDomain(%q) = %q, want %q", tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestDomainMismatchAutoSwitchAndNoLoop(t *testing.T) {
+	tmp := t.TempDir()
+	callsFile := filepath.Join(tmp, "calls.log")
+	script := filepath.Join(tmp, "mock-icloudpd.sh")
+	scriptBody := `#!/bin/sh
+echo "$*" >> "` + callsFile + `"
+count=$(wc -l < "` + callsFile + `")
+if [ "$count" -eq 1 ]; then
+  echo "pyicloud_ipd.exceptions.PyiCloudConnectionException: Apple insists on using iCloud.com for your request. Please use --domain parameter" >&2
+  exit 1
+fi
+# Second call still reports a mismatch to verify no infinite restart loop.
+echo "pyicloud_ipd.exceptions.PyiCloudConnectionException: Apple insists on using iCloud.com.cn for your request. Please use --domain parameter" >&2
+exit 1
+`
+	if err := os.WriteFile(script, []byte(scriptBody), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	app := newTestApp(t, "http://127.0.0.1:8080")
+	app.icloudpdBin = script
+	app.cfg.Username = "lnkslcmd@icloud.com"
+	app.cfg.Domain = "cn"
+	staleCookie := filepath.Join(app.cookieDir, "stale.session")
+	if err := os.WriteFile(staleCookie, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := app.startProcess(); err != nil {
+		t.Fatalf("startProcess failed: %v", err)
+	}
+
+	// Wait for both invocations to finish (auto-switch happens once, then stops).
+	for i := 0; i < 100; i++ {
+		app.mu.Lock()
+		running := app.running
+		switched := app.domainAutoSwitched
+		app.mu.Unlock()
+		if !running && switched {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	// Give a brief grace window to ensure no third invocation starts.
+	time.Sleep(150 * time.Millisecond)
+
+	rawCalls, err := os.ReadFile(callsFile)
+	if err != nil {
+		t.Fatalf("read calls file failed: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(rawCalls)), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("expected exactly 2 invocations (no loop), got %d: %v", len(lines), lines)
+	}
+	if !strings.Contains(lines[0], "--domain cn") {
+		t.Errorf("first invocation should use --domain cn, got %q", lines[0])
+	}
+	if !strings.Contains(lines[1], "--domain com") {
+		t.Errorf("second invocation should use --domain com, got %q", lines[1])
+	}
+	if _, err := os.Stat(staleCookie); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("expected stale cookie to be cleared, stat err=%v", err)
+	}
+	savedRaw, err := os.ReadFile(app.configPath)
+	if err != nil {
+		t.Fatalf("expected config.json to be persisted: %v", err)
+	}
+	var savedCfg Config
+	if err := json.Unmarshal(savedRaw, &savedCfg); err != nil {
+		t.Fatalf("decode saved config failed: %v", err)
+	}
+	if savedCfg.Domain != "com" {
+		t.Errorf("expected saved domain=com, got %q", savedCfg.Domain)
+	}
+	logsJoined := strings.Join(app.logs.Snapshot(), "\n")
+	if !strings.Contains(logsJoined, "已自动切换服务器区域") {
+		t.Errorf("expected auto-switch log entry, got:\n%s", logsJoined)
 	}
 }
 
