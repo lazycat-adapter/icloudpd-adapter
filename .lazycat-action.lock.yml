@@ -6,7 +6,7 @@ source:
     revision: fe65bc4d62053e95157395453b33d0193de45e1f
     tag: v1.37.1
 fingerprint: sha256:6930090e3125ec87dd9412f478c0439a4c64a3fce5121cb5301e036fbbdabc09
-status: packaged
+status: submitted
 images:
     - id: web
       source_ref: ghcr.io/lazycat-adapter/icloudpd-adapter:1.37.1-6930090e3125@sha256:862ed86a6c931322e12bf219d49e5a11afb54f35873c107de9670a23caee3bb4
@@ -314,3 +314,17 @@ reviews:
       created_at: 2026-12-28T03:51:06.913Z
       submitted_at: 2026-12-28T03:51:07.055741315Z
       checked_at: 2026-12-28T03:51:07.055742081Z
+    - id: 26837
+      source:
+        kind: git
+        version: 1.37.1
+        ref: refs/tags/v1.37.1
+        revision: fe65bc4d62053e95157395453b33d0193de45e1f
+        tag: v1.37.1
+      fingerprint: sha256:6930090e3125ec87dd9412f478c0439a4c64a3fce5121cb5301e036fbbdabc09
+      application_version: 1.37.1
+      lpk_sha256: 2df34377e3057ad3dcd1446d06e639abf27daf7f482905619b95b2686f5a68b2
+      status: waiting
+      created_at: 2026-12-30T11:15:19.794Z
+      submitted_at: 2026-12-30T11:15:19.923870967Z
+      checked_at: 2026-12-30T11:15:19.923871307Z
