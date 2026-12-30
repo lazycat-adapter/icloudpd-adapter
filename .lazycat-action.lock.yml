@@ -1,48 +1,38 @@
 version: 2
 source:
     kind: git
-    version: 1.37.0
-    ref: refs/tags/v1.37.0
-    revision: 3801d2676c32f8c173c92e64026a8ce4e97cb677
-    tag: v1.37.0
-fingerprint: sha256:341b257883e9b8bfeebd61078cc3734125151544e014f3e6ddf8aed90761d7b6
-status: submitted
+    version: 1.37.1
+    ref: refs/tags/v1.37.1
+    revision: fe65bc4d62053e95157395453b33d0193de45e1f
+    tag: v1.37.1
+fingerprint: sha256:6930090e3125ec87dd9412f478c0439a4c64a3fce5121cb5301e036fbbdabc09
+status: packaged
 images:
     - id: web
-      source_ref: ghcr.io/lazycat-adapter/icloudpd-adapter:1.37.0-341b257883e9@sha256:7d2e0ced632f122a22ac24c2e015e9178a1d7e37cc0194be59f812597a5fb10c
-      source_digest: sha256:7d2e0ced632f122a22ac24c2e015e9178a1d7e37cc0194be59f812597a5fb10c
-      runtime_ref: registry.lazycat.cloud/peter/lazycat-adapter/icloudpd-adapter:6232fd1abf892942
+      source_ref: ghcr.io/lazycat-adapter/icloudpd-adapter:1.37.1-6930090e3125@sha256:862ed86a6c931322e12bf219d49e5a11afb54f35873c107de9670a23caee3bb4
+      source_digest: sha256:862ed86a6c931322e12bf219d49e5a11afb54f35873c107de9670a23caee3bb4
+      runtime_ref: registry.lazycat.cloud/peter/lazycat-adapter/icloudpd-adapter:30607252f8f7b75c
 application:
     package: peter.lazycat.app.icloudpd
-    version: 1.37.0
-    lpk_sha256: 9b2beac77ad609396bc20794c7fc0ec3912b25d1c4041b96f1f448b3c77f2080
+    version: 1.37.1
+    lpk_sha256: 2df34377e3057ad3dcd1446d06e639abf27daf7f482905619b95b2686f5a68b2
     changelog: |-
-        Upstream 1.37.0
-        ## 1.37.0 (2026-12-27)
+        Upstream 1.37.1
+        ## 1.37.1 (2026-12-29)
 
-        - behavior change: **`--auto-delete` can start deleting local files on accounts where it was skipped until now.** When iCloud counts more items in Recently Deleted than it lists, every run ended with "Skipping auto-delete: incomplete or changing Recently Deleted listing"; this is fixed, so auto-delete now does its work there. Local files of photos you deleted from iCloud in the meantime are then **deleted permanently, not moved to a trash folder**, some possibly on the first run after upgrading and others one complete run later. If you don't want that, remove `--auto-delete` before you upgrade. To check first, run your usual command with 1.37.0 and `--dry-run`: the lines with "Would delete" show what the next run deletes. Do that again after the first normal run, because more files can be due by then. The safety rules are the same: only files icloudpd tracked and that haven't changed, of photos that were missing from two complete runs in a row and that iCloud lists in Recently Deleted. Files of items iCloud doesn't list are kept [#1562](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1562)
-        - behavior change: on the accounts that return the first item again for positions after the last one, a download no longer fails with "the listing ended early"; it warns that the counts don't match and exits with code 0 [#1562](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1562)
-        - behavior change: with `--xmp-sidecar`, `--delete-after-download` and `--keep-icloud-recent-days` keep an item in iCloud when its XMP can't be read or written, when the `.xmp` is a link to an empty or missing file, or when two items need different metadata in the same file. The warning says how to fix an unreadable file. A connection error during an iCloud deletion ends the run with exit code 1 [#1569](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1569)
-        - behavior change: with `--password-provider webui`, the notification email or script is now sent when the web UI starts waiting for the password; it used to be sent only after the password was entered. The email says what to enter in the web UI, and with `--mfa-provider webui` the code that follows no longer sends a second one
-        - fix: signing in always failed with "Check the account information you entered and try again" (`-20101`) for about 1 in 256 accounts, also with the right password: those whose sign-in salt starts with a zero byte [#1583](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1583)
-        - feat: add `--webui-url` to set the address where you open the web UI, for example `http://nas.local:8080`; the notification email then includes it as a link when the password or code is entered in the web UI
-        - feat: with `--dry-run`, a `--delete-list` line for a JPEG that is not found but is slightly larger than a photo with the same name and date names that photo and its size in iCloud, as a hint to check (it may be the same photo changed by `--set-exif-datetime`, or a different one); it is never deleted [#1537](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1537)
-        - fix: `--delete-list` matches files named with their size as suffix by `--file-match-policy name-size-dedup-with-suffix` (`IMG_0001-123456.JPG`), only when the suffix is the asset's own size [#1537](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1537)
-        - fix: when two items share one `.xmp` file but have different metadata, the result no longer depends on the order in which iCloud lists them; icloudpd warns once and uses the item with the lowest asset record name seen in the run [#1569](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1569)
-        - fix: `--auto-delete` keeps the local files of an item whose `.xmp` can't be read; other items are still cleaned up
-        - fix: `--username=me@example.com` and `-ume@example.com` start a user configuration like `--username me@example.com` does; the first one was refused as "unrecognized arguments", and a later one replaced the user before it instead of adding another
-        - fix: with more than one `--album`, "Downloading N ..." in the log, the progress bar and the web UI count the photos of the current album; they used the total of all albums for each one, so the progress stopped before 100 % and started again
-        - fix: with `--log-level error`, a run that ends because iCloud can't be reached or refuses the request, or because of a wrong two-factor code, now logs the reason; it used to end with exit code 1 and no message
-        - fix: when `--auto-delete` is skipped because the Recently Deleted listing doesn't match iCloud's count, the warning now says which check failed and with which numbers (counted and listed items, a count that changed while listing, or repeated items) [#1562](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1562)
-        - chore: with `--log-level debug`, a listing that ends early now logs what iCloud returned on the page where it stopped (record types) and whether asking again found an asset or failed [#1562](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1562)
+        - note: if you upgrade from 1.36.2 or older and use `--auto-delete`, first read the [notes of 1.37.0](https://github.com/icloud-photos-downloader/icloud_photos_downloader/releases/tag/v1.37.0): auto-delete can start deleting local files on accounts where it was skipped until then
+        - fix: a failed sign-in could be repeated without a pause, mostly with the web UI, which can get the Apple Account locked. If Apple refuses a password from the keyring or `--password`, icloudpd doesn't send it again in that run; the web UI asks for the right one, and the keyring gets it. After a lost connection while a password or code from the web UI is checked, it asks again. Other failed sign-ins now end the run instead of being repeated right away; `--watch-with-interval` tries again at the next interval
+        - fix: on Windows, `--xmp-sidecar` wrote no `.xmp` for a photo dated before 1970 (a scanned photo) and warned "Could not render XMP sidecar"; on all systems, a creation date in iCloud that can't be represented is now left out of the `.xmp` instead of preventing it. With `--delete-after-download` or `--keep-icloud-recent-days`, these photos stayed in iCloud because of the missing `.xmp`; they are now deleted there like any other photo
+        - fix: signing in with a security key crashed with "No such file or directory: ... public_suffix_list.dat" in the packaged versions (downloaded program, Docker, PyPI, npm), because the file was missing from the build [#1589](https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1589)
+        - fix: `npx icloudpd` returns the exit code of icloudpd, and no longer prints a Node.js stack trace with the whole command line, including `--password`, when icloudpd ends with an error
 
         ## Minimal Effort Compatibility
         Checks if `icloudpd` can be installed using minimal effort and ran bare minimum functionality of displaying a version information. Minimal effort may require installing default version of package manager using OS tools
 
-        Version: version:1.37.0, commit sha:3801d26, commit timestamp:Sun Dec 27 12:50:59 2026 UTC
+        Version: version:1.37.1, commit sha:fe65bc4, commit timestamp:Tue Dec 29 12:25:21 2026 UTC
 
 
-        Compatibility rate: 82.1% (142 passed out of 173)
+        Compatibility rate: 79.2% (137 passed out of 173)
 
         Legend:
         - N/A - not applicable/available
@@ -51,7 +41,7 @@ application:
         - pass (src) - Test pass using src (for pip)
 
         ### bin
-        Compatibility rate: 100.0% (37 passed out of 37)
+        Compatibility rate: 83.8% (31 passed out of 37)
 
         OSes and distros|amd64|arm64|arm32v7
         -|-|-|-
@@ -60,13 +50,13 @@ application:
         alpine_3_22|pass|pass|pass
         alpine_3_23|pass|pass|pass
         alpine_3_24|pass|pass|pass
-        debian_11_bullseye|pass|pass|pass
-        debian_12_bookworm|pass|pass|pass
-        debian_13_trixie|pass|pass|pass
+        debian_11_bullseye|pass|pass|fail
+        debian_12_bookworm|pass|pass|fail
+        debian_13_trixie|pass|pass|fail
         macos-15|pass|pass|N/A
-        ubuntu_22_jammy|pass|pass|pass
-        ubuntu_24_noble|pass|pass|pass
-        ubuntu_26_resolute|pass|pass|pass
+        ubuntu_22_jammy|pass|pass|fail
+        ubuntu_24_noble|pass|pass|fail
+        ubuntu_26_resolute|pass|pass|fail
         windows-2022|pass|N/A|N/A
         windows-2025|pass|N/A|N/A
         ### bin-musl
@@ -86,7 +76,7 @@ application:
         -|-|-|-
         linux|pass|pass|pass
         ### npm
-        Compatibility rate: 74.4% (29 passed out of 39)
+        Compatibility rate: 61.5% (24 passed out of 39)
 
         OSes and distros|amd64|arm64|arm32v7
         -|-|-|-
@@ -102,12 +92,12 @@ application:
         alpine_3_22|pass|pass|fail
         alpine_3_23|pass|pass|N/A
         alpine_3_24|pass|pass|N/A
-        debian_12_bookworm|pass|pass|pass
-        debian_13_trixie|pass|pass|pass
+        debian_12_bookworm|pass|pass|fail
+        debian_13_trixie|pass|pass|fail
         macos-15|pass|pass|N/A
-        ubuntu_22_jammy|pass|pass|pass
-        ubuntu_24_noble|pass|pass|pass
-        ubuntu_26_resolute|pass|pass|pass
+        ubuntu_22_jammy|pass|pass|fail
+        ubuntu_24_noble|pass|pass|fail
+        ubuntu_26_resolute|pass|pass|fail
         windows-2022|pass|N/A|N/A
         windows-2025|pass|N/A|N/A
         ### npx
@@ -136,7 +126,7 @@ application:
         windows-2022|pass|N/A|N/A
         windows-2025|pass|N/A|N/A
         ### pip
-        Compatibility rate: 85.0% (34 passed out of 40)
+        Compatibility rate: 100.0% (40 passed out of 40)
 
         OSes and distros|amd64|arm64|arm32v7
         -|-|-|-
@@ -145,23 +135,23 @@ application:
         alpine_3_22|pass|pass|pass
         alpine_3_23|pass|pass|pass
         alpine_3_24|pass|pass|pass
-        debian_12_bookworm|pass|pass|fail
-        debian_13_trixie|pass|pass|fail
+        debian_12_bookworm|pass|pass|pass
+        debian_13_trixie|pass|pass|pass
         macos-15|pass|pass|N/A
-        python3_15|pass|pass|fail
+        python3_15|pass|pass|pass
         python3_15_alpine3_24|pass|pass|pass
-        ubuntu_22_jammy|pass|pass|fail
-        ubuntu_24_noble|pass|pass|fail
-        ubuntu_26_resolute|pass|pass|fail
+        ubuntu_22_jammy|pass|pass|pass
+        ubuntu_24_noble|pass|pass|pass
+        ubuntu_26_resolute|pass|pass|pass
         windows-2022|pass|N/A|N/A
         windows-2025|pass|N/A|N/A
         ## Timezone and Locale Compatibility
         Checks if `icloudpd` can be installed using minimal effort and ran bare minimum functionality of displaying version and commit timestamp in local timezone and RU locale. Minimal effort may require installing default version of package manager, timezone data, and locales using OS tools
 
-        Version: version:1.37.0, commit sha:3801d26, commit timestamp:Sun Dec 27 12:50:59 2026 UTC
+        Version: version:1.37.1, commit sha:fe65bc4, commit timestamp:Tue Dec 29 12:25:21 2026 UTC
 
 
-        Compatibility rate: 79.4% (131 passed out of 165)
+        Compatibility rate: 77.0% (127 passed out of 165)
 
         Legend:
         - N/A - not applicable/available
@@ -170,7 +160,7 @@ application:
         - pass (invalid) - Incorrect values were generated
 
         ### bin
-        Compatibility rate: 91.4% (32 passed out of 35)
+        Compatibility rate: 77.1% (27 passed out of 35)
 
         OSes and distros|amd64|arm64|arm32v7
         -|-|-|-
@@ -180,12 +170,12 @@ application:
         alpine_3_23|pass (invalid)|pass (invalid)|pass (invalid)
         alpine_3_24|pass (invalid)|pass (invalid)|pass (invalid)
         debian_11_bullseye|fail|fail|fail
-        debian_12_bookworm|pass|pass|pass
-        debian_13_trixie|pass|pass|pass
+        debian_12_bookworm|pass|pass|fail
+        debian_13_trixie|pass|pass|fail
         macos-15|pass|pass|N/A
-        ubuntu_22_jammy|pass|pass|pass
-        ubuntu_24_noble|pass|pass|pass
-        ubuntu_26_resolute|pass|pass|pass
+        ubuntu_22_jammy|pass|pass|fail
+        ubuntu_24_noble|pass|pass|fail
+        ubuntu_26_resolute|pass|pass|fail
         ### bin-musl
         Compatibility rate: 66.7% (10 passed out of 15)
 
@@ -203,7 +193,7 @@ application:
         -|-|-|-
         linux|pass|pass|pass
         ### npm
-        Compatibility rate: 73.0% (27 passed out of 37)
+        Compatibility rate: 59.5% (22 passed out of 37)
 
         OSes and distros|amd64|arm64|arm32v7
         -|-|-|-
@@ -219,12 +209,12 @@ application:
         alpine_3_22|pass (invalid)|pass (invalid)|fail
         alpine_3_23|pass (invalid)|pass (invalid)|N/A
         alpine_3_24|pass (invalid)|pass (invalid)|N/A
-        debian_12_bookworm|pass|pass|pass
-        debian_13_trixie|pass|pass|pass
+        debian_12_bookworm|pass|pass|fail
+        debian_13_trixie|pass|pass|fail
         macos-15|pass|pass|N/A
-        ubuntu_22_jammy|pass|pass|pass
-        ubuntu_24_noble|pass|pass|pass
-        ubuntu_26_resolute|pass|pass|pass
+        ubuntu_22_jammy|pass|pass|fail
+        ubuntu_24_noble|pass|pass|fail
+        ubuntu_26_resolute|pass|pass|fail
         ### npx
         Compatibility rate: 73.0% (27 passed out of 37)
 
@@ -249,7 +239,7 @@ application:
         ubuntu_24_noble|pass|pass|pass
         ubuntu_26_resolute|pass|pass|pass
         ### pip
-        Compatibility rate: 84.2% (32 passed out of 38)
+        Compatibility rate: 100.0% (38 passed out of 38)
 
         OSes and distros|amd64|arm64|arm32v7
         -|-|-|-
@@ -258,20 +248,27 @@ application:
         alpine_3_22|pass|pass|pass
         alpine_3_23|pass|pass|pass
         alpine_3_24|pass|pass|pass
-        debian_12_bookworm|pass|pass|fail
-        debian_13_trixie|pass|pass|fail
+        debian_12_bookworm|pass|pass|pass
+        debian_13_trixie|pass|pass|pass
         macos-15|pass|pass|N/A
-        python3_15|pass|pass|fail
+        python3_15|pass|pass|pass
         python3_15_alpine3_24|pass|pass|pass
-        ubuntu_22_jammy|pass|pass|fail
-        ubuntu_24_noble|pass|pass|fail
-        ubuntu_26_resolute|pass|pass|fail
+        ubuntu_22_jammy|pass|pass|pass
+        ubuntu_24_noble|pass|pass|pass
+        ubuntu_26_resolute|pass|pass|pass
 
         ## What's Changed
-        * fix: say why the Recently Deleted listing stopped --auto-delete by @
+        * fix: write the XMP sidecar of photos dated before 1970 on Windows by @EnzoLaurenceau in https://github.com/icloud-photos-downloader/icloud_photos_downloader/pull/1585
+        * fix: include fido2's data file in the executables by @jterpstra1 in https://github.com/icloud-photos-downloader/icloud_photos_downloader/pull/1590
+        * fix: never repeat a failed sign-in without a pause by @jterpstra1 in https://github.com/icloud-photos-downloader/icloud_photos_downloader/pull/1586
+        * fix: npx icloudpd shows the password in a stack trace when icloudpd ends with an error by @PedroFlores199 in https://github.com/icloud-photos-downloader/icloud_photos_downloader/pull/1593
+        * 1.37.1 by @jterpstra1 in https://github.com/icloud-photos-downloader/icloud_photos_downloader/pull/1591
 
-        …
-packaged_at: 2026-12-28T03:50:40.554858973Z
+        ## New Contributors
+        * @EnzoLaurenceau made their first contribution in https://github.com/icloud-photos-downloader/icloud_photos_downloader/pull/1585
+
+        **Full Changelog**: https://github.com/icloud-photos-downloader/icloud_photos_downloader/compare/v1.37.0...v1.37.1
+packaged_at: 2026-12-30T11:14:57.793339314Z
 reviews:
     - id: 25995
       source:

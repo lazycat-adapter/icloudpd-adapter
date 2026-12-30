@@ -17,8 +17,8 @@ application:
       use_backend_host: false
 services:
   web:
-    # upstream: ghcr.io/lazycat-adapter/icloudpd-adapter:1.37.0-341b257883e9@sha256:7d2e0ced632f122a22ac24c2e015e9178a1d7e37cc0194be59f812597a5fb10c
-    image: registry.lazycat.cloud/peter/lazycat-adapter/icloudpd-adapter:6232fd1abf892942
+    # upstream: ghcr.io/lazycat-adapter/icloudpd-adapter:1.37.1-6930090e3125@sha256:862ed86a6c931322e12bf219d49e5a11afb54f35873c107de9670a23caee3bb4
+    image: registry.lazycat.cloud/peter/lazycat-adapter/icloudpd-adapter:30607252f8f7b75c
     binds:
       - /lzcapp/var/data:/data
       - /lzcapp/run/mnt/home:/mnt/home
